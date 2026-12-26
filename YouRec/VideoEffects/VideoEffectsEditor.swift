@@ -185,36 +185,50 @@ struct VideoEffectAppliedList:View {
     let edit:(VideoEffectSettings)->Void
     let toggle:(VideoEffectSettings)->Void
     let remove:(VideoEffectSettings)->Void
+
+    private func editHint(for effect: VideoEffectSettings) -> LocalizedStringKey {
+        if effect.kind == .freezeFrame { return "Hold frame · tap to edit" }
+        return effect.enabled ? "On · tap to edit" : "Off · tap to edit"
+    }
+
+    private func editButton(for effect: VideoEffectSettings) -> some View {
+        Button {edit(effect)} label: {
+            HStack(spacing:10) {
+                Image(systemName:effect.kind.librarySection.symbol).foregroundStyle(effect.kind.librarySection.tint).frame(width:28)
+                VStack(alignment:.leading,spacing:3) {
+                    Text(effect.kind.descriptor.displayName).font(.headline).fixedSize(horizontal:false,vertical:true)
+                    Text(editHint(for: effect)).font(.caption).foregroundStyle(.secondary)
+                }
+                Spacer(minLength:0)
+                Image(systemName:"chevron.right").font(.caption).foregroundStyle(.secondary)
+            }.frame(maxWidth:.infinity,minHeight:48,alignment:.leading).contentShape(Rectangle())
+        }.buttonStyle(.plain).accessibilityLabel(effect.kind.descriptor.displayName)
+            .accessibilityValue(effect.enabled ? "On" : "Off").accessibilityHint("Edit effect settings")
+            .accessibilityIdentifier(prefix+".edit."+effect.id.uuidString)
+    }
+
+    private func effectRow(_ effect: VideoEffectSettings) -> some View {
+        HStack(spacing:8) {
+            editButton(for: effect)
+            if effect.kind != .freezeFrame {
+                Toggle(effect.kind.descriptor.displayName,isOn:Binding(get:{effect.enabled},set:{_ in toggle(effect)}))
+                    .labelsHidden().fixedSize().accessibilityLabel("Enable "+effect.kind.descriptor.displayName)
+                    .accessibilityIdentifier(prefix+".toggle."+effect.id.uuidString)
+            }
+        }.padding(12).background(.white.opacity(0.045),in:RoundedRectangle(cornerRadius:12))
+            .listRowInsets(EdgeInsets(top:0,leading:0,bottom:0,trailing:0)).listRowSeparator(.hidden).listRowBackground(Color.clear)
+            .swipeActions(edge:.trailing,allowsFullSwipe:true) {
+                Button(role:.destructive) {remove(effect)} label: {Label("Delete",systemImage:"trash")}
+                    .buttonStyle(.automatic)
+                    .accessibilityIdentifier(prefix+".delete."+effect.id.uuidString)
+            }
+            .accessibilityAction(named:"Delete "+effect.kind.descriptor.displayName) {remove(effect)}
+    }
+
     var body:some View {
         List {
             ForEach(effects) {effect in
-                HStack(spacing:8) {
-                    Button {edit(effect)} label: {
-                        HStack(spacing:10) {
-                            Image(systemName:effect.kind.librarySection.symbol).foregroundStyle(effect.kind.librarySection.tint).frame(width:28)
-                            VStack(alignment:.leading,spacing:3) {
-                                Text(effect.kind.descriptor.displayName).font(.headline).fixedSize(horizontal:false,vertical:true)
-                                Text(effect.kind == .freezeFrame ? "Hold frame · tap to edit" : effect.enabled ? "On · tap to edit" : "Off · tap to edit").font(.caption).foregroundStyle(.secondary)
-                            }
-                            Spacer(minLength:0)
-                            Image(systemName:"chevron.right").font(.caption).foregroundStyle(.secondary)
-                        }.frame(maxWidth:.infinity,minHeight:48,alignment:.leading).contentShape(Rectangle())
-                    }.buttonStyle(.plain).accessibilityLabel(effect.kind.descriptor.displayName)
-                        .accessibilityValue(effect.enabled ? "On" : "Off").accessibilityHint("Edit effect settings")
-                        .accessibilityIdentifier(prefix+".edit."+effect.id.uuidString)
-                    if effect.kind != .freezeFrame {
-                        Toggle(effect.kind.descriptor.displayName,isOn:Binding(get:{effect.enabled},set:{_ in toggle(effect)}))
-                            .labelsHidden().fixedSize().accessibilityLabel("Enable "+effect.kind.descriptor.displayName)
-                            .accessibilityIdentifier(prefix+".toggle."+effect.id.uuidString)
-                    }
-                }.padding(12).background(.white.opacity(0.045),in:RoundedRectangle(cornerRadius:12))
-                    .listRowInsets(EdgeInsets(top:0,leading:0,bottom:0,trailing:0)).listRowSeparator(.hidden).listRowBackground(Color.clear)
-                    .swipeActions(edge:.trailing,allowsFullSwipe:true) {
-                        Button(role:.destructive) {remove(effect)} label: {Label("Delete",systemImage:"trash")}
-                            .buttonStyle(.automatic)
-                            .accessibilityIdentifier(prefix+".delete."+effect.id.uuidString)
-                    }
-                    .accessibilityAction(named:"Delete "+effect.kind.descriptor.displayName) {remove(effect)}
+                effectRow(effect)
             }
         }.listStyle(.plain).scrollContentBackground(.hidden).listRowSpacing(10)
             .contentMargins(.all,0,for:.scrollContent).accessibilityIdentifier(prefix+".appliedList")
